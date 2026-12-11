@@ -1,67 +1,76 @@
-/* BuildSure AI - Global Design System */
+/* BuildSure AI — Core Design Tokens & Base Styles */
 :root {
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-display: 'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Theme Tokens */
-  --bg-app: #06080d;
-  --bg-subtle: #0b0f17;
-  --bg-card: rgba(14, 20, 31, 0.72);
-  --bg-card-hover: rgba(20, 28, 43, 0.85);
-  --bg-card-solid: #0e141f;
-  
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-medium: rgba(255, 255, 255, 0.12);
-  --border-accent: rgba(16, 185, 129, 0.35);
+  /* Surface Palette */
+  --bg-canvas: #080b10;
+  --bg-surface: #0d1219;
+  --bg-card: #121822;
+  --bg-card-hover: #171f2c;
+  --bg-elevated: #1b2433;
+  --bg-input: #0f151e;
 
-  /* Color Accents */
-  --emerald-glow: #10b981;
-  --emerald-soft: rgba(16, 185, 129, 0.12);
-  --emerald-border: rgba(16, 185, 129, 0.28);
+  /* Borders */
+  --border-subtle: rgba(255, 255, 255, 0.065);
+  --border-default: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.16);
 
-  --amber-glow: #f59e0b;
-  --amber-soft: rgba(245, 158, 11, 0.12);
-  --amber-border: rgba(245, 158, 11, 0.28);
+  /* Text Hierarchy */
+  --text-primary: #f3f6fa;
+  --text-secondary: #9aa8bc;
+  --text-muted: #66758c;
+  --text-dim: #4c5a70;
 
-  --rose-glow: #f43f5e;
-  --rose-soft: rgba(244, 63, 94, 0.14);
-  --rose-border: rgba(244, 63, 94, 0.32);
+  /* Semantic Status Colors */
+  --status-safe: #14b8a6;
+  --status-safe-soft: rgba(20, 184, 166, 0.11);
+  --status-safe-border: rgba(20, 184, 166, 0.28);
 
-  --cyan-glow: #06b6d4;
-  --cyan-soft: rgba(6, 182, 212, 0.12);
-  
-  --orange-accent: #f97316;
+  --status-warn: #f59e0b;
+  --status-warn-soft: rgba(245, 158, 11, 0.11);
+  --status-warn-border: rgba(245, 158, 11, 0.28);
 
-  /* Typography Colors */
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --text-dim: #475569;
+  --status-danger: #ef4444;
+  --status-danger-soft: rgba(239, 68, 68, 0.11);
+  --status-danger-border: rgba(239, 68, 68, 0.28);
 
-  /* Shadows & Depth */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6);
-  --shadow-glow-emerald: 0 0 24px rgba(16, 185, 129, 0.22);
-  --shadow-glow-rose: 0 0 24px rgba(244, 63, 94, 0.25);
-  --shadow-glow-amber: 0 0 24px rgba(245, 158, 11, 0.22);
+  /* Interactive Accent (Restrained Steel-Indigo) */
+  --accent: #6366f1;
+  --accent-hover: #5254e6;
+  --accent-soft: rgba(99, 102, 241, 0.12);
+  --accent-border: rgba(99, 102, 241, 0.34);
 
-  /* Glass backdrop */
-  --glass-blur: blur(14px);
+  /* Radii & Shadows */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.22);
+  --shadow-card-hover: 0 6px 20px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.65);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-html, body {
+html,
+body {
   width: 100%;
   min-height: 100vh;
-  background-color: var(--bg-app);
+  background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -72,48 +81,59 @@ html, body {
 #root {
   width: 100%;
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
 }
 
-/* Custom Sleek Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #080b11;
-}
-::-webkit-scrollbar-thumb {
-  background: #1e293b;
-  border-radius: 999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+.font-display {
+  font-family: var(--font-display);
 }
 
-/* Base Utility Classes */
 .font-mono {
   font-family: var(--font-mono);
 }
 
-/* Subtle Animated Mesh / Grid Background */
+/* Subtle engineering blueprint grid backdrop */
 body::before {
   content: '';
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-image: 
-    radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.04) 0%, transparent 40%),
-    radial-gradient(circle at 85% 20%, rgba(6, 182, 212, 0.04) 0%, transparent 45%),
-    radial-gradient(circle at 50% 80%, rgba(244, 63, 94, 0.03) 0%, transparent 50%),
-    linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+  inset: 0;
+  background-image:
+    radial-gradient(ellipse 70% 50% at 65% 0%, rgba(99, 102, 241, 0.055), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 10% 90%, rgba(20, 184, 166, 0.035), transparent 70%),
+    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 56px 56px, 56px 56px;
   pointer-events: none;
   z-index: 0;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #232c3b;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @media print {
