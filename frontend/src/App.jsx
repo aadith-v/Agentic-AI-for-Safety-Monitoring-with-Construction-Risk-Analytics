@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import ChatbotWidget from "./components/ChatbotWidget";
+import { API_BASE_URL, getApiEndpoints } from "./config";
 import { exportReportToPDF } from "./utils/pdfGenerator";
 import {
   initialIncidentLog,
@@ -73,14 +74,16 @@ export default function App() {
 
   // ── Load Demo / Baseline Telemetry from Flask ────────────────────────────
   const fetchTelemetryData = useCallback(async () => {
-    try {
-      const res = await fetch("http://127.0.0.1:5000/api/demo-telemetry");
-      if (res.ok) {
-        const data = await res.json();
-        return { data, live: true };
+    for (const url of getApiEndpoints("/api/demo-telemetry")) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          const data = await res.json();
+          return { data, live: true };
+        }
+      } catch {
+        // Try fallback URL or local offline baseline
       }
-    } catch {
-      // Fallback below when backend is unreachable
     }
     return {
       live: false,
@@ -259,7 +262,7 @@ export default function App() {
   const handleRunOrchestration = async () => {
     setIsOrchestrating(true);
     try {
-      const res = await fetch("http://127.0.0.1:5000/api/orchestrator/run", { method: "POST" });
+      const res = await fetch(`${API_BASE_URL}/api/orchestrator/run`, { method: "POST" });
       if (res.ok) {
         const data = await res.json();
         setResult((prev) => ({
@@ -282,7 +285,7 @@ export default function App() {
   const handleDispatchEscalation = async () => {
     setIsDispatching(true);
     try {
-      const res = await fetch("http://127.0.0.1:5000/api/workflow/notify", {
+      const res = await fetch(`${API_BASE_URL}/api/workflow/notify`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -331,10 +334,7 @@ export default function App() {
     const isVid = fileType === "video";
     fd.append(isVid ? "video" : "image", file);
 
-    const endpoints = [
-      isVid ? "http://localhost:5000/api/analyze-video" : "http://localhost:5000/api/analyze",
-      isVid ? "http://127.0.0.1:5000/api/analyze-video" : "http://127.0.0.1:5000/api/analyze",
-    ];
+    const endpoints = getApiEndpoints(isVid ? "/api/analyze-video" : "/api/analyze");
 
     let success = false;
     for (const url of endpoints) {

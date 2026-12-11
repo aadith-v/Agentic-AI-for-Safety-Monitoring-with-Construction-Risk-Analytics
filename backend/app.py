@@ -12,6 +12,7 @@ from orchestrator import orchestrate_pipeline
 from datetime import datetime
 
 import os
+import uuid
 import cv2
 import tempfile
 import json
@@ -21,7 +22,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 app = Flask(__name__)
-CORS(app)
+
+_raw_cors = os.environ.get("CORS_ORIGINS", "*").strip()
+_cors_origins = "*" if _raw_cors == "*" else [o.strip() for o in _raw_cors.split(",") if o.strip()]
+CORS(app, resources={r"/*": {"origins": _cors_origins}})
+
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173/")
+MAX_VIDEO_FRAMES = int(os.environ.get("MAX_VIDEO_FRAMES", "60"))
 
 
 # -----------------------------
@@ -30,11 +37,11 @@ CORS(app)
 
 @app.route("/", methods=["GET"])
 def index():
-    return """<!DOCTYPE html>
+    return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="refresh" content="2;url=http://localhost:5173/">
+  <meta http-equiv="refresh" content="2;url={FRONTEND_URL}">
   <title>BuildSure AI — Backend Server Active</title>
   <style>
     body {
@@ -123,7 +130,7 @@ def index():
     <p>
       The Flask backend API server and AI micro-agents are running actively. The primary dashboard UI is hosted on the React/Vite development server.
     </p>
-    <a href="http://localhost:5173/" class="btn">Open Web Dashboard (Port 5173) &rarr;</a>
+    <a href="{FRONTEND_URL}" class="btn">Open Web Dashboard &rarr;</a>
     <div class="hint">Redirecting automatically in 2 seconds...</div>
   </div>
 </body>
@@ -134,7 +141,7 @@ def index():
 # FOLDERS & STATE
 # -----------------------------
 
-UPLOAD_FOLDER = "uploads"
+UPLOAD_FOLDER = os.path.join(tempfile.gettempdir(), "buildsure_uploads")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 # In-memory store for the latest analyzed telemetry state
@@ -212,6 +219,8 @@ def health():
     return jsonify({
         "status": "BuildSure AI Platform is running",
         "milestone": "Milestone 4 - Reporting Intelligence & Enterprise Deployment",
+        "inference_runtime": "onnxruntime",
+        "model": "best.onnx",
         "agent_network": "Active",
         "orchestration_engine": "Operational",
         "agents": [
@@ -462,12 +471,12 @@ def chat():
 
     site_info = {
         "project": latest_audit_state.get("project_name", "Hudson Yards Phase 2"),
-        "risk_score": latest_audit_state.get("risk", {}).get("risk_score", 0),
+        "risk_score": latest_audit_state.get("risk", {}).get("site_risk_score", 0),
         "risk_level": latest_audit_state.get("risk", {}).get("risk_level", "Unknown"),
-        "detections_summary": latest_audit_state.get("risk", {}).get("detections_summary", {}),
-        "osha_compliance": latest_audit_state.get("compliance", {}).get("overall_compliance_score", "N/A"),
-        "insurance_exposure": latest_audit_state.get("insurance", {}).get("projected_claim_exposure", "N/A"),
-        "active_recommendations": latest_audit_state.get("safety", {}).get("recommended_actions", [])
+        "detections_summary": latest_audit_state.get("risk", {}).get("risk_by_type", {}),
+        "osha_compliance": latest_audit_state.get("compliance", {}).get("compliance_score", "N/A"),
+        "insurance_exposure": latest_audit_state.get("insurance", {}).get("loss_control_rating", "N/A"),
+        "active_recommendations": latest_audit_state.get("compliance", {}).get("recommendations", [])
     }
 
     if api_key and len(api_key.strip()) > 5:
@@ -640,26 +649,33 @@ def analyze_image():
     if image.filename == "":
         return jsonify({"error": "No image selected"}), 400
 
-    filename = secure_filename(image.filename)
-    image_path = os.path.join(UPLOAD_FOLDER, filename)
+    filename = secure_filename(image.filename) or "upload.jpg"
+    image_path = os.path.join(UPLOAD_FOLDER, f"{uuid.uuid4().hex}_{filename}")
     image.save(image_path)
 
-    # Use multi-pass detection for single images (most accurate)
-    detections = detect_hazards_multi_pass(image_path, conf_threshold=HIGH_ACCURACY_CONF)
-    detections = assign_zones(detections)
-    state = refresh_state_from_detections(detections, source_type="image", source_name=filename)
+    try:
+        # Use multi-pass detection for single images (most accurate)
+        detections = detect_hazards_multi_pass(image_path, conf_threshold=HIGH_ACCURACY_CONF)
+        detections = assign_zones(detections)
+        state = refresh_state_from_detections(detections, source_type="image", source_name=filename)
 
-    return jsonify({
-        "success": True,
-        "type": "image",
-        "detections": state["detections"],
-        "risk": state["risk"],
-        "safety": state["safety"],
-        "compliance": state["compliance"],
-        "insurance": state["insurance"],
-        "risk_intelligence": state["risk_intelligence"],
-        "orchestration": state["orchestration"]
-    })
+        return jsonify({
+            "success": True,
+            "type": "image",
+            "detections": state["detections"],
+            "risk": state["risk"],
+            "safety": state["safety"],
+            "compliance": state["compliance"],
+            "insurance": state["insurance"],
+            "risk_intelligence": state["risk_intelligence"],
+            "orchestration": state["orchestration"]
+        })
+    finally:
+        if os.path.exists(image_path):
+            try:
+                os.remove(image_path)
+            except OSError:
+                pass
 
 
 # -----------------------------
@@ -675,84 +691,81 @@ def analyze_video():
     if video.filename == "":
         return jsonify({"error": "No video selected"}), 400
 
-    filename = secure_filename(video.filename)
-    video_path = os.path.join(UPLOAD_FOLDER, filename)
+    filename = secure_filename(video.filename) or "upload.mp4"
+    video_path = os.path.join(UPLOAD_FOLDER, f"{uuid.uuid4().hex}_{filename}")
     video.save(video_path)
 
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
+        if os.path.exists(video_path):
+            try:
+                os.remove(video_path)
+            except OSError:
+                pass
         return jsonify({"error": "Unable to open video"}), 400
 
-    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    fps = cap.get(cv2.CAP_PROP_FPS)
-    if fps <= 0:
-        fps = 25.0
+    try:
+        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        fps = cap.get(cv2.CAP_PROP_FPS)
+        if fps <= 0:
+            fps = 25.0
 
-    frame_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    frame_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    duration_seconds = round(total_frames / fps, 2)
+        frame_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        frame_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        duration_seconds = round(total_frames / fps, 2)
 
-    # ---------------------------------------------------
-    # Adaptive Frame Sampling Strategy
-    # ---------------------------------------------------
-    # Instead of rigid 1-frame-per-second, we use:
-    #   1. A baseline interval (every 0.5 seconds)
-    #   2. Scene change detection — if the frame changes significantly,
-    #      sample MORE frequently to catch transient hazards
-    #   3. Skip blurry frames entirely (unreliable detections)
-    # ---------------------------------------------------
+        base_interval = max(1, int(fps * 0.5))
+        min_interval = max(1, int(fps * 0.2))
+        scene_change_threshold = 12.0
 
-    base_interval = max(1, int(fps * 0.5))        # Sample every 0.5 seconds baseline
-    min_interval = max(1, int(fps * 0.2))          # During high-change: every 0.2 seconds
-    scene_change_threshold = 12.0                   # Frame diff score triggering higher sampling
+        frame_number = 0
+        raw_detections = []
+        prev_frame = None
+        frames_processed = 0
+        frames_skipped_blur = 0
+        frames_since_last = 0
+        current_interval = base_interval
 
-    frame_number = 0
-    raw_detections = []
-    prev_frame = None
-    frames_processed = 0
-    frames_skipped_blur = 0
-    frames_since_last = 0
-    current_interval = base_interval
-
-    while True:
-        success, frame = cap.read()
-        if not success:
-            break
-
-        frames_since_last += 1
-
-        if frames_since_last >= current_interval:
-            # Check for blur — skip unreliable frames
-            if is_frame_blurry(frame):
-                frames_skipped_blur += 1
-                frame_number += 1
-                continue
-
-            # Scene change detection for adaptive sampling
-            diff_score = compute_frame_difference(prev_frame, frame)
-            if diff_score > scene_change_threshold:
-                current_interval = min_interval   # Scene changed — sample faster
-            else:
-                current_interval = base_interval  # Stable scene — normal rate
-
-            prev_frame = frame.copy()
-            frames_since_last = 0
-
-            # Direct in-memory detection on frame — NO temp files written to disk!
-            detections = detect_hazards(frame, conf_threshold=VIDEO_CONF, preprocess=True)
-            for detection in detections:
-                detection["frame"] = frame_number
-                detection["time_seconds"] = round(frame_number / fps, 2)
-                raw_detections.append(detection)
-            frames_processed += 1
-
-            # Cap maximum frames sampled (60 frames) to keep response fast and avoid timeout
-            if frames_processed >= 60:
+        while True:
+            success, frame = cap.read()
+            if not success:
                 break
 
-        frame_number += 1
+            frames_since_last += 1
 
-    cap.release()
+            if frames_since_last >= current_interval:
+                if is_frame_blurry(frame):
+                    frames_skipped_blur += 1
+                    frame_number += 1
+                    continue
+
+                diff_score = compute_frame_difference(prev_frame, frame)
+                if diff_score > scene_change_threshold:
+                    current_interval = min_interval
+                else:
+                    current_interval = base_interval
+
+                prev_frame = frame.copy()
+                frames_since_last = 0
+
+                detections = detect_hazards(frame, conf_threshold=VIDEO_CONF, preprocess=True)
+                for detection in detections:
+                    detection["frame"] = frame_number
+                    detection["time_seconds"] = round(frame_number / fps, 2)
+                    raw_detections.append(detection)
+                frames_processed += 1
+
+                if frames_processed >= MAX_VIDEO_FRAMES:
+                    break
+
+            frame_number += 1
+    finally:
+        cap.release()
+        if os.path.exists(video_path):
+            try:
+                os.remove(video_path)
+            except OSError:
+                pass
 
     # ---------------------------------------------------
     # Post-Processing: Cross-Frame Deduplication
@@ -809,7 +822,7 @@ def analyze_video():
 if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
-        port=5000,
+        port=int(os.environ.get("PORT", 5000)),
         debug=False,
         use_reloader=False
     )

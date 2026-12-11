@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Send, X, RotateCcw } from 'lucide-react';
+import { API_BASE_URL } from '../config';
 import './ChatbotWidget.css';
-
-const API_BASE_URL = 'http://localhost:5000';
 
 const INITIAL_MESSAGES = [
   {
